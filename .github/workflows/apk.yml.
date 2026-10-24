@@ -1,0 +1,41 @@
+name: Gerar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Abrir o pacote do app
+        run: unzip -o -q "$(ls *.zip | head -n 1)" -d pacote
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Montar o APK
+        working-directory: pacote/android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Renomear
+        run: cp pacote/android/app/build/outputs/apk/release/app-release.apk "QAP-PRF-${{ github.run_number }}.apk"
+
+      - name: Publicar para baixar no celular
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: QAP PRF versão ${{ github.run_number }}
+          body: Baixe o arquivo .apk abaixo e instale no celular.
+          files: QAP-PRF-${{ github.run_number }}.apk

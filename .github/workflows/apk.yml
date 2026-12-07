@@ -2,6 +2,9 @@ name: Gerar APK
 
 on:
   push:
+    paths-ignore:
+      - 'desktop/**'
+      - '.github/workflows/linux.yml'
   workflow_dispatch:
 
 permissions:

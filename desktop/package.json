@@ -1,0 +1,64 @@
+{
+  "name": "qap-prf",
+  "productName": "QAP PRF",
+  "version": "1.0.0",
+  "description": "Estudo da Trilha Estratégica PRF: tarefas, revisões, questões, flashcards e PDFs das aulas com anotações.",
+  "main": "main.js",
+  "author": {
+    "name": "QAP PRF",
+    "email": "qap-prf@users.noreply.github.com"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage deb --x64 --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "26.8.1"
+  },
+  "build": {
+    "appId": "app.qapprf.desktop",
+    "productName": "QAP PRF",
+    "executableName": "qap-prf",
+    "artifactName": "QAP-PRF-${version}-${arch}.${ext}",
+    "files": [
+      "main.js",
+      "preload.js",
+      "www/**/*",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Education",
+      "synopsis": "Estudo da Trilha Estratégica PRF",
+      "maintainer": "QAP PRF <qap-prf@users.noreply.github.com>",
+      "desktop": {
+        "entry": {
+          "Name": "QAP PRF",
+          "Comment": "Estudo da Trilha Estratégica PRF",
+          "StartupWMClass": "QAP PRF"
+        }
+      }
+    },
+    "deb": {
+      "depends": [
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libgtk-3-0 | libgtk-4-1",
+        "libasound2 | libasound2t64"
+      ]
+    }
+  },
+  "homepage": "https://github.com/YuryAle/qap-prf-app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YuryAle/qap-prf-app.git"
+  }
+}

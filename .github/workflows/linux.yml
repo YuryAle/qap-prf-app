@@ -1,0 +1,46 @@
+name: Gerar app Linux e Chromebook
+
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Número da versão
+        working-directory: desktop
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+
+      - name: Montar (computador comum e Chromebook com processador ARM)
+        working-directory: desktop
+        run: npx electron-builder --linux AppImage deb --x64 --arm64 --publish never
+
+      - name: Publicar para baixar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: linux-v${{ github.run_number }}
+          name: QAP PRF para Linux e Chromebook (versão ${{ github.run_number }})
+          body: |
+            Linux (Ubuntu, Mint, Debian) e Chromebook com Linux ativado: baixe o arquivo .deb.
+            Outras distribuições: use o .AppImage.
+            amd64 / x86_64 = a maioria dos computadores e Chromebooks com Intel ou AMD. arm64 = Chromebooks com processador ARM (MediaTek, Snapdragon).
+          files: |
+            desktop/dist/*.deb
+            desktop/dist/*.AppImage

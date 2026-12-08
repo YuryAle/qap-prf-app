@@ -4,7 +4,7 @@
 //  - AppImage: troca o próprio arquivo .AppImage pelo novo;
 //  - .deb: instala com "sudo" (no Chromebook não pede senha) ou, se precisar, com a janela de senha do sistema.
 // Depois reinicia o app (na hora, se ele estiver escondido; senão pergunta).
-const { app, net, Notification, dialog } = require('electron');
+const { app, net, Notification, dialog, shell } = require('electron');
 const { execFile } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
@@ -13,6 +13,10 @@ const fs = require('fs');
 const os = require('os');
 
 const REPO = 'YuryAle/qap-prf-app';
+// repositório privado: a lista de versões vem do Supabase (tabela pública qap_versao) e o download abre no navegador
+const SUPA_URL = 'https://vkydrrgbccecfugaozdo.supabase.co';
+const SUPA_KEY = 'sb_publishable_qbE9YCfkTADTbFcM1IwbRg_pPyHtsBC';
+let avisada = 0;
 const INTERVALO = 6 * 60 * 60 * 1000; // procura de 6 em 6 horas
 const PRIMEIRA = 30 * 1000;           // e 30 s depois de abrir
 
@@ -39,6 +43,7 @@ async function procurarNova() {
   const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'QAP-PRF-desktop' },
   });
+  if (r.status === 404 || r.status === 403 || r.status === 401) return procurarNoSupabase(); // repositório privado
   if (!r.ok) throw new Error('GitHub respondeu ' + r.status);
   const lista = await r.json();
   let melhor = null;
@@ -49,6 +54,13 @@ async function procurarNova() {
     if (!melhor || v > melhor.v) melhor = { v, rel };
   }
   return melhor;
+}
+
+async function procurarNoSupabase() {
+  const r = await net.fetch(`${SUPA_URL}/rest/v1/qap_versao?plataforma=eq.linux&select=versao,nome,url`, { headers: { apikey: SUPA_KEY } });
+  if (!r.ok) throw new Error('servidor respondeu ' + r.status);
+  const [v] = await r.json();
+  return v ? { v: v.versao, rel: null, url: v.url, nome: v.nome } : null;
 }
 
 async function baixar(asset) {
@@ -104,7 +116,7 @@ async function perguntarReiniciar(v) {
 async function verificar(manual = false) {
   if (ocupado) { if (manual) avisar('QAP PRF', 'Já estou atualizando o app.'); return; }
   const t = tipo();
-  if (!t) { if (manual) avisar('QAP PRF', 'Este jeito de instalar não se atualiza sozinho. Baixe a versão nova no GitHub.'); return false; }
+  if (!t) return false; // instalado de outro jeito: quem chamou abre a página de download
   ocupado = true;
   try {
     const nova = await procurarNova();
@@ -112,6 +124,19 @@ async function verificar(manual = false) {
     if (!nova || nova.v <= atual) {
       if (instalada && manual) await perguntarReiniciar(instalada);
       else if (manual) avisar('QAP PRF', 'Você já está na versão mais recente.');
+      return true;
+    }
+    if (!nova.rel) {
+      // sem acesso direto aos arquivos: avisa (uma vez por versão) e abre a página de download no navegador
+      if (manual) return false; // quem chamou abre a página
+      if (avisada !== nova.v) {
+        avisada = nova.v;
+        try {
+          const n = new Notification({ title: 'Versão nova do QAP PRF', body: `${nova.nome || 'Versão ' + nova.v} disponível. Clique para baixar.`, icon: ctx.icone });
+          n.on('click', () => shell.openExternal(nova.url));
+          n.show();
+        } catch (e) {}
+      }
       return true;
     }
     const asset = (nova.rel.assets || []).find(a => nomeArq(t).test(a.name));

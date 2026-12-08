@@ -32,8 +32,10 @@ function mostrar(hash) {
 
 function criarJanela(escondida) {
   const wa = screen.getPrimaryDisplay().workArea;
+  const cheia = wa.width < 1100 || wa.height > wa.width; // tela pequena ou em pé
+  const W = cheia ? wa.width : Math.min(1280, wa.width), H = cheia ? wa.height : Math.min(860, wa.height);
   win = new BrowserWindow({
-    width: Math.min(1280, wa.width), height: Math.min(860, wa.height), x: wa.x + Math.max(0, Math.round((wa.width - Math.min(1280, wa.width)) / 2)), y: wa.y + Math.max(0, Math.round((wa.height - Math.min(860, wa.height)) / 2)),
+    width: W, height: H, x: wa.x + Math.round((wa.width - W) / 2), y: wa.y + Math.round((wa.height - H) / 2),
     minWidth: 320, minHeight: 400,
     title: 'QAP PRF', icon: ICONE, backgroundColor: '#0E2A4D',
     autoHideMenuBar: true, show: !escondida,
@@ -41,7 +43,7 @@ function criarJanela(escondida) {
   });
   win.setMenuBarVisibility(false);
   // telas pequenas ou em pé (Chromebook virado): ocupa a tela toda
-  if (!escondida && (wa.width < 1100 || wa.height > wa.width)) win.maximize();
+  if (!escondida && cheia) win.maximize();
   win.loadURL(INICIO);
   // links externos (Estratégia, YouTube, Planalto) abrem no navegador
   win.webContents.setWindowOpenHandler(({ url }) => { if (!url.startsWith('app://') && !url.startsWith('blob:')) shell.openExternal(url); return { action: 'deny' }; });

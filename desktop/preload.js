@@ -6,5 +6,7 @@ contextBridge.exposeInMainWorld('QAPAndroid', {
   setLembretes: json => ipcRenderer.send('qap:lembretes', String(json || '[]')),
   pedirPermissao: () => {},
   permitido: () => true,
+  versao: () => ipcRenderer.sendSync('qap:versao'),
+  plataforma: () => 'linux',
   testar: (titulo, texto) => ipcRenderer.send('qap:testar', String(titulo || 'QAP PRF'), String(texto || '')),
 });

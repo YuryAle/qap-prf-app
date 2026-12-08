@@ -1,7 +1,7 @@
 // QAP PRF para computador (Linux e Chromebook com Linux).
 // O site inteiro roda dentro do app, a partir da pasta www, num endereço próprio (app://qap)
 // para o banco de dados do navegador (IndexedDB) e a sincronização com a conta funcionarem.
-const { app, BrowserWindow, protocol, net, Notification, shell, Tray, Menu, ipcMain, nativeImage } = require('electron');
+const { app, BrowserWindow, protocol, net, Notification, shell, Tray, Menu, ipcMain, nativeImage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -26,18 +26,22 @@ const arqLembretes = () => path.join(app.getPath('userData'), 'lembretes.json');
 function mostrar(hash) {
   if (!win) criarJanela(false);
   if (win.isMinimized()) win.restore();
-  win.show(); win.focus();
+  win.show(); win.focus(); encaixarLogo();
   if (hash) win.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
 }
 
 function criarJanela(escondida) {
+  const wa = screen.getPrimaryDisplay().workArea;
   win = new BrowserWindow({
-    width: 1280, height: 860, minWidth: 360, minHeight: 480,
+    width: Math.min(1280, wa.width), height: Math.min(860, wa.height), x: wa.x + Math.max(0, Math.round((wa.width - Math.min(1280, wa.width)) / 2)), y: wa.y + Math.max(0, Math.round((wa.height - Math.min(860, wa.height)) / 2)),
+    minWidth: 320, minHeight: 400,
     title: 'QAP PRF', icon: ICONE, backgroundColor: '#0E2A4D',
     autoHideMenuBar: true, show: !escondida,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
   win.setMenuBarVisibility(false);
+  // telas pequenas ou em pé (Chromebook virado): ocupa a tela toda
+  if (!escondida && (wa.width < 1100 || wa.height > wa.width)) win.maximize();
   win.loadURL(INICIO);
   // links externos (Estratégia, YouTube, Planalto) abrem no navegador
   win.webContents.setWindowOpenHandler(({ url }) => { if (!url.startsWith('app://') && !url.startsWith('blob:')) shell.openExternal(url); return { action: 'deny' }; });
@@ -63,6 +67,21 @@ function criarJanela(escondida) {
   });
   win.on('closed', () => { win = null; });
 }
+
+// Chromebook girado (vertical/horizontal) ou monitor trocado: traz a janela de volta para dentro da tela
+function encaixar() {
+  if (!win || win.isDestroyed() || win.isFullScreen() || !win.isVisible()) return;
+  const d = screen.getDisplayMatching(win.getBounds()) || screen.getPrimaryDisplay();
+  const wa = d.workArea; const b = win.getBounds();
+  const foraDaTela = b.x < wa.x - 8 || b.y < wa.y - 8 || b.x + b.width > wa.x + wa.width + 8 || b.y + b.height > wa.y + wa.height + 8;
+  if (win.isMaximized()) { win.unmaximize(); win.maximize(); return; }
+  if (foraDaTela || wa.height > wa.width) {
+    if (wa.width < 1100 || wa.height > wa.width) { win.setBounds(wa); win.maximize(); }
+    else win.setBounds({ x: wa.x + Math.max(0, Math.round((wa.width - Math.min(b.width, wa.width)) / 2)), y: wa.y, width: Math.min(b.width, wa.width), height: Math.min(b.height, wa.height) });
+  }
+}
+let tEncaixe = null;
+const encaixarLogo = () => { clearTimeout(tEncaixe); tEncaixe = setTimeout(encaixar, 250); setTimeout(encaixar, 1200); };
 
 function avisoUmaVez() {
   const marca = path.join(app.getPath('userData'), 'aviso-fundo');
@@ -122,6 +141,7 @@ ipcMain.on('qap:lembretes', (e, json) => {
   try { fs.writeFileSync(arqLembretes(), json); } catch (err) {}
   agendar(json);
 });
+ipcMain.on('qap:versao', e => { e.returnValue = Number(String(app.getVersion()).split('.').pop()) || 0; });
 ipcMain.on('qap:testar', (e, titulo, texto) => notificar({ title: titulo, body: texto, url: '#/config' }));
 
 // ---------------------------------------------------------------- início
@@ -142,5 +162,8 @@ app.whenReady().then(() => {
   });
   try { agendar(fs.readFileSync(arqLembretes(), 'utf8')); } catch (e) {}
   criarJanela(oculto);
+  screen.on('display-metrics-changed', encaixarLogo);
+  screen.on('display-added', encaixarLogo);
+  screen.on('display-removed', encaixarLogo);
   if (lista.length || oculto) criarBandeja();
 });

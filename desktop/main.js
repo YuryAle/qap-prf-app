@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { pathToFileURL } = require('url');
+const atualizador = require('./atualizador');
 
 const WWW = path.join(__dirname, 'www');
 const ICONE = path.join(__dirname, 'build', 'icon.png');
@@ -46,7 +47,12 @@ function criarJanela(escondida) {
   if (!escondida && cheia) win.maximize();
   win.loadURL(INICIO);
   // links externos (Estratégia, YouTube, Planalto) abrem no navegador
-  win.webContents.setWindowOpenHandler(({ url }) => { if (!url.startsWith('app://') && !url.startsWith('blob:')) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    // botão "Baixar" da versão nova: o app mesmo baixa e instala (se não der, abre no navegador)
+    if (ehAtualizacao(url)) { atualizador.verificar(true).then(ok => { if (ok === false) shell.openExternal(url); }); return { action: 'deny' }; }
+    if (!url.startsWith('app://') && !url.startsWith('blob:')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); shell.openExternal(url); } });
   // atalhos que o menu escondido não dá: zoom, recarregar e tela cheia
   win.webContents.on('before-input-event', (e, i) => {
@@ -68,6 +74,10 @@ function criarJanela(escondida) {
     }
   });
   win.on('closed', () => { win = null; });
+}
+
+function ehAtualizacao(url) {
+  return /github\.com\/YuryAle\/qap-prf-app\/releases/i.test(url) || /\.(deb|AppImage)(\?|$)/i.test(url);
 }
 
 // Chromebook girado (vertical/horizontal) ou monitor trocado: traz a janela de volta para dentro da tela
@@ -168,4 +178,5 @@ app.whenReady().then(() => {
   screen.on('display-added', encaixarLogo);
   screen.on('display-removed', encaixarLogo);
   if (lista.length || oculto) criarBandeja();
+  atualizador.iniciar({ icone: ICONE, janela: () => win });
 });

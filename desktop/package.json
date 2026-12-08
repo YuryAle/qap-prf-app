@@ -25,6 +25,7 @@
     "artifactName": "QAP-PRF-${version}-${arch}.${ext}",
     "files": [
       "main.js",
+      "atualizador.js",
       "preload.js",
       "www/**/*",
       "build/icon.png"

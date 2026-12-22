@@ -5,7 +5,7 @@
 //  - .deb: instala com "sudo" (no Chromebook não pede senha) ou, se precisar, com a janela de senha do sistema.
 // Depois reinicia o app (na hora, se ele estiver escondido; senão pergunta).
 const { app, net, Notification, dialog, shell } = require('electron');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const path = require('path');
@@ -25,8 +25,11 @@ let instalada = 0; // versão já instalada nesta sessão, esperando reiniciar
 let ctx = { icone: null, janela: () => null };
 
 const versaoAtual = () => Number(String(app.getVersion()).split('.').pop()) || 0;
-const tipo = () => (process.env.APPIMAGE ? 'appimage' : (fs.existsSync('/usr/bin/dpkg') && process.execPath.startsWith('/opt/') ? 'deb' : null));
+const WIN = process.platform === 'win32';
+const PLAT = WIN ? 'windows' : 'linux';
+const tipo = () => (WIN ? (app.isPackaged ? 'nsis' : null) : process.env.APPIMAGE ? 'appimage' : (fs.existsSync('/usr/bin/dpkg') && process.execPath.startsWith('/opt/') ? 'deb' : null));
 const nomeArq = t => {
+  if (t === 'nsis') return /QAP-PRF-Setup-[\d.]+\.exe$/;
   const a = process.arch === 'arm64' ? 'arm64' : (t === 'deb' ? 'amd64' : 'x86_64');
   return new RegExp(`-${a}\\.${t === 'deb' ? 'deb' : 'AppImage'}$`);
 };
@@ -48,7 +51,7 @@ async function procurarNova() {
   const lista = await r.json();
   let melhor = null;
   for (const rel of lista) {
-    const m = /^linux-v(\d+)$/.exec(rel.tag_name || '');
+    const m = new RegExp(`^${PLAT}-v(\\d+)$`).exec(rel.tag_name || '');
     if (!m || rel.draft || rel.prerelease) continue;
     const v = Number(m[1]);
     if (!melhor || v > melhor.v) melhor = { v, rel };
@@ -57,7 +60,7 @@ async function procurarNova() {
 }
 
 async function procurarNoSupabase() {
-  const r = await net.fetch(`${SUPA_URL}/rest/v1/qap_versao?plataforma=eq.linux&select=versao,nome,url`, { headers: { apikey: SUPA_KEY } });
+  const r = await net.fetch(`${SUPA_URL}/rest/v1/qap_versao?plataforma=eq.${PLAT}&select=versao,nome,url`, { headers: { apikey: SUPA_KEY } });
   if (!r.ok) throw new Error('servidor respondeu ' + r.status);
   const [v] = await r.json();
   return v ? { v: v.versao, rel: null, url: v.url, nome: v.nome } : null;
@@ -88,6 +91,15 @@ async function instalarAppImage(arq) {
   fs.chmodSync(novo, 0o755);
   fs.renameSync(novo, atual); // troca de uma vez: o app aberto continua funcionando até reiniciar
   return { ok: true };
+}
+
+// Windows: roda o instalador novo em silêncio; ele fecha este app, instala por cima e abre de novo
+function instalarNsis(arq) {
+  try {
+    spawn(arq, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => app.exit(0), 800);
+    return { ok: true };
+  } catch (e) { return { ok: false, msg: e.message }; }
 }
 
 function reiniciar() {
@@ -143,6 +155,17 @@ async function verificar(manual = false) {
     if (!asset) { if (manual) avisar('QAP PRF', 'A versão nova ainda não tem arquivo para este computador.'); return true; }
     if (manual) avisar('QAP PRF', `Baixando a versão ${nova.v}…`);
     const arq = await baixar(asset);
+    if (t === 'nsis') {
+      const w = ctx.janela();
+      if (w && !w.isDestroyed() && w.isVisible()) {
+        try { await w.webContents.executeJavaScript('window.__qapSync && window.__qapSync()'); } catch (e) {}
+        const { response } = await dialog.showMessageBox(w, { type: 'info', title: 'Atualização do QAP PRF', message: `A versão ${nova.v} do QAP PRF está pronta.`, detail: 'O app fecha por alguns segundos, instala e abre de novo. Seu progresso fica salvo.', buttons: ['Instalar agora', 'Depois'], defaultId: 0, cancelId: 1 });
+        if (response !== 0) { instalada = 0; return true; }
+      }
+      const r = instalarNsis(arq);
+      if (!r.ok && manual) avisar('QAP PRF', 'Não consegui instalar a versão nova sozinho. Baixe pelo GitHub.');
+      return r.ok;
+    }
     const r = t === 'deb' ? await instalarDeb(arq) : await instalarAppImage(arq);
     fs.rmSync(arq, { force: true });
     if (!r.ok) {

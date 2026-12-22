@@ -158,6 +158,7 @@ ipcMain.on('qap:testar', (e, titulo, texto) => notificar({ title: titulo, body: 
 
 // ---------------------------------------------------------------- início
 app.setName('QAP PRF');
+if (process.platform === 'win32') app.setAppUserModelId('app.qapprf.desktop'); // notificações do Windows
 app.on('second-instance', () => mostrar());
 app.on('before-quit', () => { saindo = true; });
 app.on('window-all-closed', () => { if (!lista.length) app.quit(); });

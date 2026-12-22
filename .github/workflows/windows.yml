@@ -1,0 +1,43 @@
+name: Gerar app Windows
+
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Número da versão
+        working-directory: desktop
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+
+      - name: Montar o instalador
+        working-directory: desktop
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Publicar para baixar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-v${{ github.run_number }}
+          name: QAP PRF para Windows (versão ${{ github.run_number }})
+          body: |
+            Baixe o QAP-PRF-Setup-….exe e abra. Ele instala sozinho (sem pedir administrador) e cria o atalho na área de trabalho.
+            Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informações" e depois em "Executar assim mesmo".
+          files: desktop/dist/*.exe

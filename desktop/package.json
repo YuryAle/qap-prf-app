@@ -12,7 +12,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --linux AppImage deb --x64 --arm64 --publish never"
+    "dist": "electron-builder --linux AppImage deb --x64 --arm64 --publish never",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "electron": "38.8.6",
@@ -55,6 +56,27 @@
         "libgtk-3-0 | libgtk-4-1",
         "libasound2 | libasound2t64"
       ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "QAP-PRF-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "QAP PRF",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
     }
   },
   "homepage": "https://github.com/YuryAle/qap-prf-app",

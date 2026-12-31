@@ -16,7 +16,7 @@
     "dist:win": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "38.8.6",
+    "electron": "45.8.3",
     "electron-builder": "26.8.1"
   },
   "build": {

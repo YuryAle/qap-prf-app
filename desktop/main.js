@@ -1,7 +1,7 @@
 // QAP PRF para computador (Linux e Chromebook com Linux).
 // O site inteiro roda dentro do app, a partir da pasta www, num endereço próprio (app://qap)
 // para o banco de dados do navegador (IndexedDB) e a sincronização com a conta funcionarem.
-const { app, BrowserWindow, protocol, net, Notification, shell, Tray, Menu, ipcMain, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, protocol, net, Notification, shell, Tray, Menu, ipcMain, nativeImage, screen, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -73,6 +73,16 @@ function criarJanela(escondida) {
       if (!tray) avisoUmaVez();
     }
   });
+  // tela parada ou que caiu: oferece recarregar, sem precisar fechar o app
+  let avisando = false;
+  win.on('unresponsive', async () => {
+    if (avisando || !win) return; avisando = true;
+    const { response } = await dialog.showMessageBox(win, { type: 'warning', title: 'QAP PRF', message: 'O app parou de responder.', detail: 'Recarregar a tela resolve. O que você já marcou e respondeu está salvo.', buttons: ['Recarregar', 'Esperar'], defaultId: 0, cancelId: 1 });
+    avisando = false;
+    if (response === 0 && win) { win.webContents.forcefullyCrashRenderer(); win.webContents.reload(); }
+  });
+  let quedas = 0;
+  win.webContents.on('render-process-gone', (e, d) => { if (avisando || d.reason === 'clean-exit' || !win || ++quedas > 3) return; setTimeout(() => { if (win) win.webContents.reload(); }, 300); });
   win.on('closed', () => { win = null; });
 }
 
